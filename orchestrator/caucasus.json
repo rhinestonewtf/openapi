@@ -2619,6 +2619,11 @@
                                                       "nullable": true,
                                                       "description": "Blob fee (wei)",
                                                       "type": "string"
+                                                    },
+                                                    "operatorFeeWei": {
+                                                      "nullable": true,
+                                                      "description": "Operator fee (wei), OP-stack chains that charge one",
+                                                      "type": "string"
                                                     }
                                                   },
                                                   "required": [
@@ -2628,7 +2633,8 @@
                                                     "gasUsed",
                                                     "effectiveGasPriceWei",
                                                     "l1FeeWei",
-                                                    "blobFeeWei"
+                                                    "blobFeeWei",
+                                                    "operatorFeeWei"
                                                   ]
                                                 },
                                                 {
@@ -16366,19 +16372,32 @@
                                             "enum": [
                                               "ACROSS"
                                             ],
-                                            "description": "Across spoke-pool deposit. Names a deposit to watch for a refund, not a delivery — an ACROSS intent is filled by our own relayer and tracked as an ordinary fill."
+                                            "description": "Across. Arbiter (no `delivery`): names a spoke-pool deposit to watch for a refund, filled by our own relayer and tracked as an ordinary fill. `delivery: ACROSS_FILL`: an Across API order tracked by `orderId`."
                                           },
                                           "depositId": {
+                                            "description": "Arbiter fills only: the Across deposit id our claim opens on the origin chain, as a decimal uint256. Derived as keccak(arbiter | sponsor | nonce).",
                                             "type": "string",
-                                            "pattern": "^[0-9]{1,78}$",
-                                            "description": "The Across deposit id our claim opens on the origin chain, as a decimal uint256. Derived as keccak(arbiter | sponsor | nonce)."
+                                            "pattern": "^[0-9]{1,78}$"
+                                          },
+                                          "delivery": {
+                                            "description": "`ACROSS_FILL`: settled through the Across API and tracked by `orderId`. Absent or `ARBITER`: filled by our relayer, `depositId` watched for a refund only.",
+                                            "type": "string",
+                                            "enum": [
+                                              "ARBITER",
+                                              "ACROSS_FILL"
+                                            ]
+                                          },
+                                          "orderId": {
+                                            "description": "Across API only: the order id `GET /v1/transfers/{orderId}` reports delivery, refund or failure for.",
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 256
                                           }
                                         },
                                         "required": [
                                           "destinationChainId",
                                           "fillStatusTimeout",
-                                          "type",
-                                          "depositId"
+                                          "type"
                                         ]
                                       },
                                       {
@@ -23756,7 +23775,7 @@
                         ]
                       },
                       "customDeadline": {
-                        "description": "Absolute unix timestamp (seconds) by which the intent must execute on its origin chain. Honoured by tokenless intents, and on testnets only by EVM same-chain intents and EVM-origin bridges over CCTP, OFT, LayerZero, NEAR, Relay and Eco. Elsewhere it is refused with `INVALID_CUSTOM_DEADLINE` (422) rather than silently ignored: on mainnet (`context.reason`: `mainnet`), on Across, Rhino or a Solana origin, and for a smart account whose leg is not signed with an on-chain expiry (`no_signed_expiry`; an EOA is bounded by its Permit2 deadline). On a bridge it bounds the origin only; delivery keeps the route's own window, and the deadline may not pass that window or the vendor quote's expiry (`route_window`). A bridge with destination operations (including a native unwrap or a HyperCore deposit) is refused (`destination_ops`), as is a Relay origin that runs more than a plain deposit (`relay_origin_steps`). An intent is also refused when its plan carries a par swap subsidy, repays gas in a token outside the gas-refund set, or needs a swap whose route no quoter holds until the deadline (today kyberswap and relay, up to `now + 15 min`; an exact-output swap is served only when one of them is the best quote, so a deadline swap can be refused and succeed on retry; `swap_calldata_expiry`). Must be between `now + 120s` and `now + 86400s`. The bundle claim/nonce expiry and the response `expiresAt` track this value.",
+                        "description": "Absolute unix timestamp (seconds) by which the intent must execute on its origin chain. Honoured by tokenless intents, and on testnets only by EVM same-chain intents and EVM-origin bridges over CCTP, OFT, LayerZero, NEAR, Relay and Eco. On a mainnet enabled for signed expiry, a smart account's EVM same-chain intent is honoured too. Elsewhere it is refused with `INVALID_CUSTOM_DEADLINE` (422) rather than silently ignored: on any other mainnet intent (`context.reason`: `mainnet`), on Across, Rhino or a Solana origin, and for a smart account whose leg is not signed with an on-chain expiry (`no_signed_expiry`; an EOA is bounded by its Permit2 deadline). On a bridge it bounds the origin only; delivery keeps the route's own window, and the deadline may not pass that window or the vendor quote's expiry (`route_window`). A bridge with destination operations (including a native unwrap or a HyperCore deposit) is refused (`destination_ops`), as is a Relay origin that runs more than a plain deposit (`relay_origin_steps`). An intent is also refused when its plan carries a par swap subsidy, repays gas in a token outside the gas-refund set, or needs a swap whose route no quoter holds until the deadline (today kyberswap and relay, up to `now + 15 min`; an exact-output swap is served only when one of them is the best quote, so a deadline swap can be refused and succeed on retry; `swap_calldata_expiry`). Must be between `now + 120s` and `now + 86400s`. The bundle claim/nonce expiry and the response `expiresAt` track this value.",
                         "example": 1893456000,
                         "type": "integer",
                         "minimum": 0,
